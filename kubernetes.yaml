@@ -1,0 +1,84 @@
+#!/bin/bash
+# Kubernetes deployment configuration for HoneyPot
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: honeypot-api
+  labels:
+    app: honeypot
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: honeypot
+  template:
+    metadata:
+      labels:
+        app: honeypot
+    spec:
+      containers:
+      - name: honeypot-api
+        image: honeypot-api:latest
+        ports:
+        - containerPort: 5000
+        env:
+        - name: API_PORT
+          value: "5000"
+        - name: API_HOST
+          value: "0.0.0.0"
+        - name: SECRET_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: honeypot-secrets
+              key: api-key
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: honeypot-secrets
+              key: openai-key
+        - name: SCAM_DETECTION_THRESHOLD
+          value: "0.65"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: honeypot-api-service
+spec:
+  selector:
+    app: honeypot
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 5000
+  type: LoadBalancer
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: honeypot-secrets
+type: Opaque
+stringData:
+  api-key: "your-secret-api-key-change-me"
+  openai-key: "your-openai-api-key-here"
